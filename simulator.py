@@ -30,6 +30,7 @@ def tokenize(dfa, text):
 
         if token_name != "WS":
             token_list.append((lexeme, token_name, line, column))
+            print(f"{lexeme} | {token_name} | Line {line}, col {column}")
 
         for ch in lexeme:
             if ch == "\n":
@@ -40,4 +41,4 @@ def tokenize(dfa, text):
 
         start = end # Resume at the end of the last valid match, even if cursor went farther.
 
-    return token_list
+    return token_list   

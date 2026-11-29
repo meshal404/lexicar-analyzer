@@ -15,8 +15,8 @@ with open(specs_name, "r") as file:
     for line in file:
         line = line.rstrip("\n")
 
-        if line.strip() != "":
-            token_name, regex = line.split(" ", 1)
+        if line.strip() != "" and not line.lstrip().startswith("#"):
+            token_name, regex = line.split(maxsplit=1)
             nfa = regex_to_nfa(regex, token_name, priority)
             nfas.append(nfa)
             priority += 1

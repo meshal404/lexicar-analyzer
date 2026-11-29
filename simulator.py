@@ -1,5 +1,3 @@
-import common
-
 def tokenize(dfa, text):
     token_list = []
     start = 0

@@ -118,10 +118,11 @@ def thompson(postfix, token_name, priority):
 
     for kind, value in postfix:
 
-        if kind == 'OP':
-            needed = 2 if value in '.|' else 1
-            if len(stack) < needed:
-                raise ValueError(f"'{value}' is missing an operand")
+        if kind == 'OP' and value in '.|' and len(stack) < 2:
+            raise ValueError(f"'{value}' is missing an operand")
+
+        if kind == 'OP' and value in '*+?' and len(stack) < 1:
+            raise ValueError(f"'{value}' is missing an operand")
 
         if kind == 'CHAR':
             s = nfa.new_state()

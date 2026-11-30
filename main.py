@@ -1,61 +1,77 @@
-import sys
-
 from regex_to_nfa import regex_to_nfa
 from nfa_to_dfa import combine, nfa_to_dfa
 from simulator import tokenize
 
-sys.stdout.reconfigure(errors="backslashreplace")
 
-input_name = input("Enter the input file name: ").strip()
-specs_name = input("Enter the specifications file name: ").strip()
+def read_file(name):
+    try:
+        with open(name, "r", encoding="utf-8") as file:
+            return file.read()
+    except FileNotFoundError:
+        print(f"File not found: {name}")
+        return None
 
-try:
-    with open(input_name, "r", encoding="utf-8") as file:
-        text = file.read()
-except FileNotFoundError:
-    print(f"File not found: {input_name}")
-    sys.exit(1)
 
-nfas = []
-priority = 0
+def build_dfa(specs_text):
+    nfas = []
+    priority = 0
+    line_number = 0
 
-try:
-    with open(specs_name, "r", encoding="utf-8") as file:
-        for line_number, line in enumerate(file, start=1):
-            line = line.strip()
+    for line in specs_text.split("\n"):
+        line_number += 1
+        line = line.strip()
 
-            if line == "" or line.startswith("#"):
-                continue
+        if line == "" or line.startswith("#"):
+            continue
 
-            parts = line.split(maxsplit=1)
-            if len(parts) != 2:
-                print(f"Spec error on line {line_number}: expected 'NAME REGEX', got '{line}'")
-                sys.exit(1)
+        parts = line.split(maxsplit=1)
+        if len(parts) != 2:
+            print(f"Spec error on line {line_number}: expected 'NAME REGEX', got '{line}'")
+            return None
 
-            token_name, regex = parts
-            try:
-                nfa = regex_to_nfa(regex, token_name, priority)
-            except ValueError as error:
-                print(f"Spec error on line {line_number} ({token_name}): {error}")
-                sys.exit(1)
+        token_name = parts[0]
+        regex = parts[1]
 
-            nfas.append(nfa)
-            priority += 1
-except FileNotFoundError:
-    print(f"File not found: {specs_name}")
-    sys.exit(1)
+        try:
+            nfa = regex_to_nfa(regex, token_name, priority)
+        except ValueError as error:
+            print(f"Spec error on line {line_number} ({token_name}): {error}")
+            return None
 
-if not nfas:
-    print("Spec error: no token specifications found")
-    sys.exit(1)
+        nfas.append(nfa)
+        priority += 1
 
-combined_nfa = combine(nfas)
-dfa = nfa_to_dfa(combined_nfa)
+    if len(nfas) == 0:
+        print("Spec error: no token specifications found")
+        return None
 
-print("Lexeme | Token | Position")
+    combined_nfa = combine(nfas)
+    return nfa_to_dfa(combined_nfa)
 
-try:
-    tokenize(dfa, text)
-    print("Lexing Completed")
-except ValueError as error:
-    print(error)
+
+def main():
+    input_name = input("Enter the input file name: ").strip()
+    specs_name = input("Enter the specifications file name: ").strip()
+
+    text = read_file(input_name)
+    if text is None:
+        return
+
+    specs_text = read_file(specs_name)
+    if specs_text is None:
+        return
+
+    dfa = build_dfa(specs_text)
+    if dfa is None:
+        return
+
+    print("Lexeme | Token | Position")
+
+    try:
+        tokenize(dfa, text)
+        print("Lexing Completed")
+    except ValueError as error:
+        print(error)
+
+
+main()

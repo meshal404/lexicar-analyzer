@@ -11,6 +11,8 @@ def tokenize(regex):
         c = regex[i]
 
         if c == '\\':
+            if i + 1 >= len(regex):
+                raise ValueError("regex ends with '\\'")
             next_char = ESCAPES.get(regex[i + 1], regex[i + 1])
             tokens.append(('CHAR', {next_char}))
             i += 2
@@ -18,17 +20,25 @@ def tokenize(regex):
         elif c == '[':
             chars = set()
             i += 1
-            while regex[i] != ']':
+            while i < len(regex) and regex[i] != ']':
                 if regex[i] == '\\':
+                    if i + 1 >= len(regex):
+                        raise ValueError("regex ends with '\\'")
                     chars.add(ESCAPES.get(regex[i + 1], regex[i + 1]))
                     i += 2
-                elif regex[i + 1] == '-' and regex[i + 2] != ']':
+                elif i + 2 < len(regex) and regex[i + 1] == '-' and regex[i + 2] != ']':
+                    if regex[i] > regex[i + 2]:
+                        raise ValueError(f"invalid range '{regex[i]}-{regex[i + 2]}'")
                     for code in range(ord(regex[i]), ord(regex[i + 2]) + 1):
                         chars.add(chr(code))
                     i += 3
                 else:
                     chars.add(regex[i])
                     i += 1
+            if i >= len(regex):
+                raise ValueError("missing ']'")
+            if not chars:
+                raise ValueError("empty character class '[]'")
             tokens.append(('CHAR', chars))
             i += 1
 
@@ -81,8 +91,10 @@ def to_postfix(tokens):
             stack.append(tok)
 
         elif value == ')':
-            while stack[-1] != ('OP', '('):
+            while stack and stack[-1] != ('OP', '('):
                 output.append(stack.pop())
+            if not stack:
+                raise ValueError("unmatched ')'")
             stack.pop()
 
         else:
@@ -92,7 +104,10 @@ def to_postfix(tokens):
             stack.append(tok)
 
     while stack:
-        output.append(stack.pop())
+        tok = stack.pop()
+        if tok == ('OP', '('):
+            raise ValueError("unmatched '('")
+        output.append(tok)
 
     return output
 
@@ -102,6 +117,11 @@ def thompson(postfix, token_name, priority):
     stack = []
 
     for kind, value in postfix:
+
+        if kind == 'OP':
+            needed = 2 if value in '.|' else 1
+            if len(stack) < needed:
+                raise ValueError(f"'{value}' is missing an operand")
 
         if kind == 'CHAR':
             s = nfa.new_state()
@@ -154,6 +174,9 @@ def thompson(postfix, token_name, priority):
             nfa.add(s, EPS, e)
             nfa.add(e1, EPS, e)
             stack.append((s, e))
+
+    if not stack:
+        raise ValueError("empty regex")
 
     start, end = stack.pop()
     nfa.start = start
